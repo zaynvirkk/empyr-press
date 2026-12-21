@@ -1,0 +1,33 @@
+name: press
+on:
+  workflow_dispatch:
+    inputs:
+      ks: {description: "the shares, as 0,1,2", required: true}
+      film: {description: "yes to join the pieces into the film", required: true, default: "no"}
+run-name: ${{ github.ref_name }}
+jobs:
+  work:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: true
+      matrix:
+        k: ${{ fromJSON(format('[{0}]', inputs.ks)) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11"}
+      - run: python3 work.py ${{ matrix.k }}
+      - uses: actions/upload-artifact@v4
+        with: {name: "out-${{ matrix.k }}", path: out, retention-days: 1, if-no-files-found: error, compression-level: 0}
+  film:
+    needs: work
+    if: inputs.film == 'yes'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: {pattern: "out-*", path: out, merge-multiple: true}
+      - run: python3 work.py film
+      - uses: actions/upload-artifact@v4
+        with: {name: film, path: film, retention-days: 1, compression-level: 0}
